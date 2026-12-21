@@ -23,13 +23,16 @@ and only the best few are bought — one buy per coin ever, sized up to
 0.7 SOL but bound by the harness's 1%-of-real-reserve order cap, at most
 five positions open. Exits are mechanical: +12% take-profit, a wide −45%
 hard stop (tight stops whipsaw out of dips that recover), a trailing stop
-that arms at +10% and leaves on an 8-point give-back, a cut if the real
+that arms at +10% and leaves on an 8-point give-back, a breakeven floor
+that exits at cost +2% once a position has been up 9%, a cut if the real
 reserve drains 28% from its held peak, an immediate exit on a creator sale,
 and a 2,500-slot time stop so a dead coin cannot squat in a position slot.
 If entries fall behind the pace the 20-coin guardrail needs over a 6-hour
-window, the entry net widens in steps; very late in the window new buys
-stop unless the guardrail is still unmet. Slots are the only clock: no
-randomness, no network, no environment reads, so two runs of the same
+window, the entry net widens in steps — starting a little earlier than
+the bare pace, so a late rejected buy cannot strand the count exactly on
+the bar; very late in the window new buys stop unless the guardrail is
+still unmet. Slots are the only clock: no randomness, no network, no
+environment reads, so two runs of the same
 replay produce identical orders.
 
 On the kit's dev window the tuned parameters grade at about +0.94 SOL net
