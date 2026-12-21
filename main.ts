@@ -8,8 +8,9 @@
 // sold. Candidates touched in a batch are scored (breadth, dip depth, flow
 // balance, rebound strength) and only the best few are bought, one buy per
 // coin ever, sized by the harness's 1%-of-real-reserve cap. Exits are
-// mechanical: take-profit, hard stop, trailing stop, reserve-drain cut,
-// creator-sale exit, and a time stop so a dead coin cannot squat in one of
+// mechanical: take-profit, hard stop, trailing stop, a breakeven floor
+// once a position has been up 9%, reserve-drain cut, creator-sale exit,
+// and a time stop so a dead coin cannot squat in one of
 // the five position slots. If entries fall behind the pace the 20-coin
 // round-trip guardrail needs over a 6-hour window, the entry net widens in
 // steps; very late in the window new buys stop unless the guardrail is
@@ -45,6 +46,8 @@ const TAKE_PROFIT = 0.12;
 const STOP_LOSS = 0.45;
 const TRAIL_ARM = 0.1;
 const TRAIL_GIVEBACK = 0.08;
+const BREAKEVEN_ARM = 0.09; // once up this much, do not let it round-trip
+const BREAKEVEN_FLOOR = 0.02; // exit if it falls back to cost + this
 const REAL_DROP = 0.28; // real reserve down this much from its held peak
 const MAX_HOLD_SLOTS = 2500;
 const HOLD_IF_UP = 0.03; // past the time stop, keep only clear winners
@@ -179,6 +182,7 @@ function onBatch(state: BotState, batch: Batch): OrderInput[] {
       value >= cost * (1 + TAKE_PROFIT) ||
       value <= cost * (1 - STOP_LOSS) ||
       (h.peakValue >= cost * (1 + TRAIL_ARM) && value <= h.peakValue * (1 - TRAIL_GIVEBACK)) ||
+      (h.peakValue >= cost * (1 + BREAKEVEN_ARM) && value <= cost * (1 + BREAKEVEN_FLOOR)) ||
       creatorDumped ||
       (age > 20 && h.peakReal > 0 && real <= h.peakReal * (1 - REAL_DROP)) ||
       (age >= MAX_HOLD_SLOTS && value < cost * (1 + HOLD_IF_UP));
@@ -193,9 +197,11 @@ function onBatch(state: BotState, batch: Batch): OrderInput[] {
   // steps only when the coin count is truly behind the 20-coin bar, and stop
   // opening new positions very late unless the bar is still unmet.
   const elapsed = batch.slot - firstSlot;
-  const behind1 = elapsed > 18_000 && boughtCoins < 7;
-  const behind2 = elapsed > 28_000 && boughtCoins < 12;
-  const behind3 = elapsed > 40_000 && boughtCoins < 17;
+  // Widen a little earlier than the bare 20-coin pace: finishing exactly
+  // on the bar leaves no buffer for a rejected or failed buy late on.
+  const behind1 = elapsed > 16_000 && boughtCoins < 6;
+  const behind2 = elapsed > 26_000 && boughtCoins < 11;
+  const behind3 = elapsed > 38_000 && boughtCoins < 16;
   const realFloor = behind3 ? 1.5 : behind2 ? 3 : behind1 ? 4.5 : REAL_FLOOR;
   const dipShare = behind3 ? 0.97 : behind2 ? 0.94 : behind1 ? 0.92 : DIP_SHARE;
   const minBuyers = behind3 ? 8 : behind2 ? 14 : MIN_TOTAL_BUYERS;
